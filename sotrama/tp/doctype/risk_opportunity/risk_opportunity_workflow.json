@@ -53,7 +53,7 @@
 	],
 	"transitions": [
 		{
-			"transition": "Submit for Review",
+			"transition": "Submit",
 			"next_state": "Under Review",
 			"allowed": "Fleet Manager",
 			"allow_self_approval": 0,

@@ -275,6 +275,15 @@ class TestMaintenanceScheduleWorkflow(unittest.TestCase):
         self.created_schedules = []
         self.created_job_cards = []
 
+        # Bypass company access checks during test setup so the schedule can
+        # be created regardless of Company User Permissions in the test env.
+        from unittest.mock import patch
+
+        self._company_access_patcher = patch(
+            "sotrama.tp.settings.validate_company_access", return_value=self.company
+        )
+        self._company_access_patcher.start()
+
         self.schedule = frappe.new_doc("Maintenance Schedule")
         self.schedule.vehicle = self.vehicle.name
         self.schedule.job_type = self.job_type.name
@@ -286,6 +295,7 @@ class TestMaintenanceScheduleWorkflow(unittest.TestCase):
         self.created_schedules.append(self.schedule.name)
 
     def tearDown(self):
+        self._company_access_patcher.stop()
         for name in self.created_job_cards:
             if frappe.db.exists("Maintenance Job Card", name):
                 _delete_test_record("Maintenance Job Card", name)

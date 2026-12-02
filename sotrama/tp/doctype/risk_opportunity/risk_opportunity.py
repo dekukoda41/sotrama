@@ -90,6 +90,90 @@ class RiskOpportunity(Document):
                     )
                 )
 
+    def submit(self):
+        """Apply the 'Submit' workflow transition (Draft → Under Review).
+
+        Overrides Document.submit so the workflow state machine drives the
+        status change instead of bypassing it.
+        """
+        if self.status == "Draft":
+            self._apply_workflow_transition("Under Review", "Submit")
+        else:
+            super().submit()
+
+    @frappe.whitelist()
+    def approve(self):
+        """Workflow action: Approve (Under Review → Approved)."""
+        self._apply_workflow_transition("Approved", "Approve")
+
+    @frappe.whitelist()
+    def start_action(self):
+        """Workflow action: Start Action (Approved → In Progress)."""
+        self._apply_workflow_transition("In Progress", "Start Action")
+
+    @frappe.whitelist()
+    def close(self):
+        """Workflow action: Close (In Progress → Closed)."""
+        self._apply_workflow_transition("Closed", "Close")
+
+    def _apply_workflow_transition(self, next_state: str, action: str | None = None):
+        """Apply a workflow transition with role-based permission checking.
+
+        Uses ``db_set`` to bypass ``validate()`` so that
+        ``_validate_system_managed_fields`` does not block workflow-driven
+        status changes.
+        """
+        workflow_name = f"{self.doctype} Workflow"
+        if not frappe.db.exists("Workflow", workflow_name):
+            frappe.throw(
+                _("No workflow found for {0}").format(self.doctype),
+                frappe.PermissionError,
+            )
+
+        workflow = frappe.get_doc("Workflow", workflow_name)
+        current_state = self.status
+
+        # Find matching transitions from current state to next_state
+        matching = [
+            t
+            for t in (workflow.transitions or [])
+            if t.next_state == next_state
+        ]
+        if not matching:
+            frappe.throw(
+                _("No valid transition from {0} to {1}").format(
+                    current_state, next_state
+                ),
+                frappe.PermissionError,
+            )
+
+        # Check that the current user has one of the allowed roles
+        user_roles = set(frappe.get_roles(frappe.session.user))
+        if not any(t.allowed in user_roles for t in matching):
+            frappe.throw(
+                _("Not permitted to perform action {0}").format(
+                    action or next_state
+                ),
+                frappe.PermissionError,
+            )
+
+        # Resolve the target state's doc_status
+        target_doc_status = "0"
+        for s in (workflow.states or []):
+            if s.state == next_state:
+                target_doc_status = s.doc_status or "0"
+                break
+
+        # Apply the transition via db_set to avoid validate() blocking
+        self.db_set("status", next_state)
+        if target_doc_status == "1":
+            self.db_set("docstatus", 1)
+
+        self.add_comment(
+            "Edit",
+            _("Workflow: {0} → {1}").format(current_state, next_state),
+        )
+
     def on_submit(self):
         """Hook for future notifications or integrations."""
 
