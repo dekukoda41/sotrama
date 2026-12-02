@@ -1,5 +1,4 @@
 import json
-import unittest
 
 # Frappe integration tests for Sotrama maintenance behavior.
 import uuid
