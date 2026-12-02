@@ -20,12 +20,18 @@ class TestMaintenanceJobCard(unittest.TestCase):
 
     def setUp(self):
         """Create test dependencies."""
+        # Fleet doctypes require Company User Permission scope. A previous test
+        # may have left an impersonated session user behind, which would make
+        # these fixtures fail with PermissionError, so pin the test session.
+        frappe.set_user("Administrator")
+        self.addCleanup(frappe.set_user, "Administrator")
+
         self.company = _get_test_company()
         self.vehicle = frappe.new_doc("Vehicle")
         self.vehicle.company = self.company
         self.vehicle.license_plate = f"TEST-MAIN-{uuid.uuid4().hex[:8].upper()}"
         self.vehicle.vehicle_category = "Truck"
-        self.vehicle.insert()
+        self.vehicle.insert(ignore_permissions=True)
         self.vehicle.submit()
 
         item_group = frappe.db.get_value("Item Group", {"is_group": 0}, "name")
@@ -260,6 +266,14 @@ class TestMaintenanceJobCard(unittest.TestCase):
 
 class TestMaintenanceScheduleWorkflow(unittest.TestCase):
     def setUp(self):
+        # Administrator has no Company User Permissions, so validate_company_access
+        # allows any Company. Pinning the session user keeps this fixture working
+        # even if an earlier test leaked an impersonated user (a patched
+        # validate_company_access is deliberately avoided: unittest does not run
+        # tearDown when setUp fails, so a leaked patch would poison later tests).
+        frappe.set_user("Administrator")
+        self.addCleanup(frappe.set_user, "Administrator")
+
         self.company = _get_test_company()
         self.vehicle = frappe.new_doc("Vehicle")
         self.vehicle.company = self.company
@@ -275,15 +289,6 @@ class TestMaintenanceScheduleWorkflow(unittest.TestCase):
         self.created_schedules = []
         self.created_job_cards = []
 
-        # Bypass company access checks during test setup so the schedule can
-        # be created regardless of Company User Permissions in the test env.
-        from unittest.mock import patch
-
-        self._company_access_patcher = patch(
-            "sotrama.tp.settings.validate_company_access", return_value=self.company
-        )
-        self._company_access_patcher.start()
-
         self.schedule = frappe.new_doc("Maintenance Schedule")
         self.schedule.vehicle = self.vehicle.name
         self.schedule.job_type = self.job_type.name
@@ -295,7 +300,6 @@ class TestMaintenanceScheduleWorkflow(unittest.TestCase):
         self.created_schedules.append(self.schedule.name)
 
     def tearDown(self):
-        self._company_access_patcher.stop()
         for name in self.created_job_cards:
             if frappe.db.exists("Maintenance Job Card", name):
                 _delete_test_record("Maintenance Job Card", name)
