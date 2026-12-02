@@ -3373,3 +3373,15 @@ msgstr "{0} est géré par le workflow."
 
 msgid "Évaluation"
 msgstr "Évaluation"
+
+msgid "No workflow found for {0}"
+msgstr "Aucun workflow trouvé pour {0}"
+
+msgid "No valid transition from {0} to {1}"
+msgstr "Aucune transition valide de {0} à {1}"
+
+msgid "Not permitted to perform action {0}"
+msgstr "Action non autorisée : {0}"
+
+msgid "Workflow: {0} → {1}"
+msgstr "Workflow : {0} → {1}"
