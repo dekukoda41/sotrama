@@ -9,6 +9,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate, today
 
 from sotrama.tests.helpers import (
+    _delete_test_record,
     _get_test_company,
     _sotrama_package_path,
 )
@@ -480,7 +481,7 @@ class TestMaintenanceScheduleWorkflow(FrappeTestCase):
         )
 
 
-class TestMaintenanceIntegration(unittest.TestCase):
+class TestMaintenanceIntegration(FrappeTestCase):
     """Domain-focused integration coverage extracted from the former setup monolith."""
 
     def test_maintenance_job_card_can_select_a_specific_plan(self):
