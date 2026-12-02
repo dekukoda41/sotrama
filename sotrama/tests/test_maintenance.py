@@ -6,26 +6,21 @@ import uuid
 from unittest.mock import patch
 
 import frappe
+from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate, today
 
 from sotrama.tests.helpers import (
-    _delete_test_record,
     _get_test_company,
     _sotrama_package_path,
 )
 
 
-class TestMaintenanceJobCard(unittest.TestCase):
+class TestMaintenanceJobCard(FrappeTestCase):
     """Test Maintenance Job Card cost calculations."""
 
     def setUp(self):
         """Create test dependencies."""
-        # Fleet doctypes require Company User Permission scope. A previous test
-        # may have left an impersonated session user behind, which would make
-        # these fixtures fail with PermissionError, so pin the test session.
-        frappe.set_user("Administrator")
-        self.addCleanup(frappe.set_user, "Administrator")
-
+        super().setUp()
         self.company = _get_test_company()
         self.vehicle = frappe.new_doc("Vehicle")
         self.vehicle.company = self.company
@@ -134,10 +129,7 @@ class TestMaintenanceJobCard(unittest.TestCase):
             MaintenanceJobCard._validate_maintenance_schedule(job_card)
 
     def tearDown(self):
-        if frappe.db.exists("Vehicle", self.vehicle.name):
-            _delete_test_record("Vehicle", self.vehicle.name)
-        if getattr(self, "item", None) and frappe.db.exists("Item", self.item.name):
-            frappe.delete_doc("Item", self.item.name, ignore_permissions=True)
+        super().tearDown()
 
     def test_job_card_cost_calculation(self):
         """Test that parts, labour, and other costs are summed correctly."""
@@ -264,16 +256,9 @@ class TestMaintenanceJobCard(unittest.TestCase):
             job_card.validate()
 
 
-class TestMaintenanceScheduleWorkflow(unittest.TestCase):
+class TestMaintenanceScheduleWorkflow(FrappeTestCase):
     def setUp(self):
-        # Administrator has no Company User Permissions, so validate_company_access
-        # allows any Company. Pinning the session user keeps this fixture working
-        # even if an earlier test leaked an impersonated user (a patched
-        # validate_company_access is deliberately avoided: unittest does not run
-        # tearDown when setUp fails, so a leaked patch would poison later tests).
-        frappe.set_user("Administrator")
-        self.addCleanup(frappe.set_user, "Administrator")
-
+        super().setUp()
         self.company = _get_test_company()
         self.vehicle = frappe.new_doc("Vehicle")
         self.vehicle.company = self.company
@@ -300,18 +285,7 @@ class TestMaintenanceScheduleWorkflow(unittest.TestCase):
         self.created_schedules.append(self.schedule.name)
 
     def tearDown(self):
-        for name in self.created_job_cards:
-            if frappe.db.exists("Maintenance Job Card", name):
-                _delete_test_record("Maintenance Job Card", name)
-        for name in self.created_schedules:
-            if frappe.db.exists("Maintenance Schedule", name):
-                _delete_test_record("Maintenance Schedule", name)
-        for doctype, name in (
-            ("Maintenance Job Type", self.job_type.name),
-            ("Vehicle", self.vehicle.name),
-        ):
-            if frappe.db.exists(doctype, name):
-                _delete_test_record(doctype, name)
+        super().tearDown()
 
     def test_completion_creates_one_linked_successor_and_is_idempotent(self):
         from sotrama.tp.doctype.maintenance_schedule.maintenance_schedule import (
